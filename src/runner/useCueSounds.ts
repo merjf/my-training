@@ -6,9 +6,10 @@
  * worse than no bell, and decode latency on first play is exactly that. Five
  * resident players is the cost of that guarantee, and they are small files.
  *
- * The audio mode is set for playback that continues while the screen is locked.
- * There is no mixing configuration to negotiate: the user does not play music
- * during these sessions (settled 2026-08-15), which is why this file is short.
+ * The audio mode is set for playback that continues while the screen is locked
+ * and when the device ringer is silenced. Workout cues are an explicit feature
+ * of an active session; suppressing them behind the ringer state made the
+ * runner appear broken on phones left in silent or vibrate mode.
  */
 
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
@@ -33,7 +34,9 @@ export function useCueSounds(): (sound: SoundId) => void {
 
   useEffect(() => {
     setAudioModeAsync({
-      playsInSilentMode: false, // respect the hardware silent switch
+      // On Android, `false` also suppresses playback in vibrate mode. These
+      // are deliberate workout cues, so they must not depend on ringer state.
+      playsInSilentMode: true,
       shouldPlayInBackground: true, // bells must still fire on a locked phone
       interruptionMode: 'mixWithOthers',
     }).catch(() => {

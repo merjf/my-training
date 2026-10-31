@@ -17,7 +17,7 @@ import type { SoundId } from '../domain/settings';
 export const SOUND_SOURCES: Record<SoundId, number> = {
   gong: require('../../assets/audio/gong.mp3'),
   warning: require('../../assets/audio/warning.mp3'),
-  alert: require('../../assets/audio/gong.mp3'),
-  restEnd: require('../../assets/audio/gong.mp3'),
-  beep: require('../../assets/audio/gong.mp3'),
+  alert: require('../../assets/audio/alert.mp3'),
+  restEnd: require('../../assets/audio/restEnd.mp3'),
+  beep: require('../../assets/audio/beep.mp3'),
 };

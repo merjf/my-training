@@ -12,8 +12,7 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "deps:check": "node scripts/check-deps.js",
-    "apk": "node scripts/build-apk.js",
-    "apk:install": "node scripts/build-apk.js --install"
+    "apk": "cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "@expo-google-fonts/archivo": "~0.4.2",

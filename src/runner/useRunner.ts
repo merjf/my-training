@@ -186,6 +186,19 @@ export function useRunner(
 
   const cue = queue[state.index];
 
+  // A training normally opens on a silent prepare cue, then `goTo` emits the
+  // work-start sound when that cue ends. A user can set preparation to zero,
+  // though, which makes the first cue work and bypasses `goTo` entirely. Emit
+  // that one initial cue after the players have mounted, once the runner is
+  // actually running. All later enters continue through `goTo`.
+  const initialCueSoundFired = useRef(false);
+  useEffect(() => {
+    if (initialCueSoundFired.current || state.index !== 0 || state.isPaused) return;
+    initialCueSoundFired.current = true;
+    const enter = cue ? soundOnEnter(cue, settingsRef.current) : null;
+    if (enter) cbRef.current.onSound?.(enter);
+  }, [cue, state.index, state.isPaused]);
+
   /** Move to `nextIndex`, banking the time actually spent on the current cue. */
   const goTo = useCallback(
     (nextIndex: number, opts: { countAsSkippedRest?: boolean; keepPaused?: boolean } = {}) => {

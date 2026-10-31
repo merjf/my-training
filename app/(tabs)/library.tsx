@@ -7,10 +7,9 @@
  */
 
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { ActionSheet } from '@/components/ActionSheet';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -19,7 +18,7 @@ import { TYPE_COPY } from '@/domain/exerciseType';
 import { deleteExercise, listExercises, listTrainings, usageCounts } from '@/db/repo';
 import { joinNames } from '@/domain/format';
 import type { Exercise, Training } from '@/domain/types';
-import { color, motion, radius, size, space } from '@/theme/tokens';
+import { color, radius, size, space } from '@/theme/tokens';
 import { type as t } from '@/theme/type';
 
 /**
@@ -113,116 +112,119 @@ export default function LibraryScreen() {
   }, [exercises, query, tag, sort, usage]);
 
   const sortLabel = SORTS.find((s) => s.id === sort)?.label ?? '';
+  const showMenu = useCallback((exercise: Exercise) => setMenuFor(exercise), []);
+  const renderExercise = useCallback(
+    ({ item }: { item: Exercise }) => (
+      <ExerciseRow exercise={item} usedIn={usage.get(item.id) ?? 0} onMenu={showMenu} />
+    ),
+    [showMenu, usage],
+  );
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: color.canvas }}
-      contentContainerStyle={{
-        paddingTop: insets.top + 12,
-        paddingBottom: space.xxl,
-      }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.header}>
-        <Text style={[t.screenTitle, { color: color.ink }]}>Library</Text>
-        <AddCircle onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: 'new' } })} />
-      </View>
+    <View style={{ flex: 1 }}>
+      <FlatList
+        style={{ flex: 1, backgroundColor: color.canvas }}
+        data={filtered}
+        keyExtractor={(exercise) => exercise.id}
+        renderItem={renderExercise}
+        // The old ScrollView mounted every row and every full-resolution image.
+        // Keep a small screenful alive instead: cells leaving this window unmount,
+        // releasing their decoded bitmap memory while the user scrolls.
+        initialNumToRender={12}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews
+        contentContainerStyle={{
+          paddingTop: insets.top + 12,
+          paddingBottom: space.xxl,
+        }}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <>
+          <View style={styles.header}>
+            <Text style={[t.screenTitle, { color: color.ink }]}>Library</Text>
+            <AddCircle onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: 'new' } })} />
+          </View>
 
-      <View style={styles.searchWrap}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search exercises"
-          placeholderTextColor={color.inkGhost}
-          style={[styles.search, query.length > 0 && { paddingRight: 34 }]}
-        />
-        {query.length > 0 && (
-          <AnimatedPressable
-            onPress={() => setQuery('')}
-            hitSlop={10}
-            haptic="tap"
-            accessibilityLabel="Clear search"
-            style={styles.searchClear}
+          <View style={styles.searchWrap}>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search exercises"
+              placeholderTextColor={color.inkGhost}
+              style={[styles.search, query.length > 0 && { paddingRight: 34 }]}
+            />
+            {query.length > 0 && (
+              <AnimatedPressable
+                onPress={() => setQuery('')}
+                hitSlop={10}
+                haptic="tap"
+                accessibilityLabel="Clear search"
+                style={styles.searchClear}
+              >
+                <Text style={styles.searchClearGlyph}>×</Text>
+              </AnimatedPressable>
+            )}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pills}
           >
-            <Text style={styles.searchClearGlyph}>×</Text>
-          </AnimatedPressable>
-        )}
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.pills}
-      >
-        <FilterPill
-          label="All"
-          count={exercises.length}
-          active={tag === null}
-          onPress={() => setTag(null)}
-        />
-        {tags.map((name) => (
-          <FilterPill
-            key={name}
-            label={name}
-            active={tag === name}
-            onPress={() => setTag(name)}
-          />
-        ))}
-      </ScrollView>
+            <FilterPill
+              label="All"
+              count={exercises.length}
+              active={tag === null}
+              onPress={() => setTag(null)}
+            />
+            {tags.map((name) => (
+              <FilterPill
+                key={name}
+                label={name ?? 'All'}
+                active={tag === name}
+                onPress={() => setTag(name)}
+              />
+            ))}
+          </ScrollView>
 
       {/* Count on the left, sort on the right. The count is what makes the
           filter legible ("3 of 40"), and the sort needed a home that was not
           the header — which already carries the title and the + . */}
-      {exercises.length > 0 && (
-        <View style={styles.listHeader}>
-          <MonoLabel>
-            {filtered.length === exercises.length
-              ? `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`
-              : `${filtered.length} of ${exercises.length}`}
-          </MonoLabel>
+          {exercises.length > 0 && (
+            <View style={styles.listHeader}>
+              <MonoLabel>
+                {filtered.length === exercises.length
+                  ? `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`
+                  : `${filtered.length} of ${exercises.length}`}
+              </MonoLabel>
+              <AnimatedPressable
+                onPress={() => setSorting(true)}
+                hitSlop={12}
+                haptic="select"
+                accessibilityRole="button"
+                accessibilityLabel={`Sort order: ${sortLabel}. Change`}
+              >
+                <MonoLabel tone={color.inkMuted}>{`Sort · ${sortLabel}`}</MonoLabel>
+              </AnimatedPressable>
+            </View>
+          )}
+          </>
+        }
+        ListEmptyComponent={
+          exercises.length === 0 ? (
           <AnimatedPressable
-            onPress={() => setSorting(true)}
-            hitSlop={12}
-            haptic="select"
-            accessibilityRole="button"
-            accessibilityLabel={`Sort order: ${sortLabel}. Change`}
-          >
-            <MonoLabel tone={color.inkMuted}>{`Sort · ${sortLabel}`}</MonoLabel>
-          </AnimatedPressable>
-        </View>
-      )}
-
-      <View style={{ paddingHorizontal: space.gutter }}>
-        {exercises.length === 0 ? (
-          <AnimatedPressable
-            style={styles.empty}
+            style={[styles.empty, styles.emptyListItem]}
             haptic="tap"
             onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: 'new' } })}
           >
-            <Text style={[t.exerciseRow, { color: color.inkMuted }]}>
-              Add your first exercise
-            </Text>
+            <Text style={[t.exerciseRow, { color: color.inkMuted }]}>Add your first exercise</Text>
           </AnimatedPressable>
-        ) : filtered.length === 0 ? (
-          // The library has exercises, the search/filter just matched none —
-          // was previously indistinguishable from a blank screen
-          // (`PLAN_ui_fixes.md` B3). Same copy as ExercisePicker's version of
-          // this same state.
-          <Text style={[t.body, { color: color.inkFaint, marginTop: space.xl }]}>
-            Nothing matches that.
-          </Text>
-        ) : (
-          filtered.map((exercise, index) => (
-            <ExerciseRow
-              key={exercise.id}
-              exercise={exercise}
-              usedIn={usage.get(exercise.id) ?? 0}
-              index={index}
-              onMenu={() => setMenuFor(exercise)}
-            />
-          ))
-        )}
-      </View>
+          ) : (
+            <Text style={[t.body, styles.noMatches]}>Nothing matches that.</Text>
+          )
+        }
+      />
 
       <ActionSheet
         visible={sorting}
@@ -288,20 +290,18 @@ export default function LibraryScreen() {
         ]}
         onCancel={() => setConfirm(null)}
       />
-    </ScrollView>
+    </View>
   );
 }
 
-function ExerciseRow({
+const ExerciseRow = memo(function ExerciseRow({
   exercise,
   usedIn,
-  index,
   onMenu,
 }: {
   exercise: Exercise;
   usedIn: number;
-  index: number;
-  onMenu: () => void;
+  onMenu: (exercise: Exercise) => void;
 }) {
   // Timing lives on steps, not on the exercise, so the meta line describes the
   // movement and where it is used — not a duration that would be a fiction.
@@ -311,14 +311,6 @@ function ExerciseRow({
   ].filter(Boolean);
 
   return (
-    <Animated.View
-      entering={FadeIn
-        .duration(motion.enter.duration)
-        .delay(Math.min(index, motion.enterStaggerMax) * motion.enterStagger)
-        .reduceMotion(ReduceMotion.System)}
-      layout={LinearTransition.duration(motion.layout.duration)
-        .reduceMotion(ReduceMotion.System)}
-    >
     <AnimatedPressable
       style={styles.row}
       haptic="tap"
@@ -343,12 +335,11 @@ function ExerciseRow({
       </View>
       <MoreButton
         accessibilityLabel={`Actions for ${exercise.name || 'this exercise'}`}
-        onPress={onMenu}
+        onPress={() => onMenu(exercise)}
       />
     </AnimatedPressable>
-    </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   header: {
@@ -394,6 +385,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.hairline,
     padding: 6,
+    marginHorizontal: space.gutter,
     marginBottom: 10,
   },
   empty: {
@@ -404,4 +396,6 @@ const styles = StyleSheet.create({
     paddingVertical: 34,
     alignItems: 'center',
   },
+  emptyListItem: { marginHorizontal: space.gutter },
+  noMatches: { color: color.inkFaint, marginTop: space.xl, marginHorizontal: space.gutter },
 });
